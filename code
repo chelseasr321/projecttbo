@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi NFA — Pendeteksi Kata</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f3ec; --card:#fffdf8; --ink:#1d2321; --muted:#66706b; --line:#e2ddd1;
+  --accent:#0f7b6c; --accent-soft:#d9efe9; --hot:#e8a317; --hot-soft:#fdf0d2;
+  --match:#c8452c; --match-soft:#fbe1da;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,sans-serif;line-height:1.55}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:22px}
+h1{font-size:clamp(1.6rem,3.2vw,2.3rem);margin:0;letter-spacing:-.02em;font-weight:800}
+h1 span{color:var(--accent)}
+.sub{color:var(--muted);margin:4px 0 0;max-width:640px}
+.tag{font-family:var(--mono);font-size:.78rem;background:var(--ink);color:#fff;padding:5px 10px;border-radius:999px}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:18px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h2{font-size:.82rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 12px;font-weight:700}
+label{font-weight:600;font-size:.9rem;display:block;margin:12px 0 6px}
+label:first-of-type{margin-top:0}
+input[type=text],textarea{width:100%;font:inherit;font-family:var(--mono);font-size:.92rem;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;color:var(--ink);resize:vertical}
+input[type=text]:focus,textarea:focus{outline:none;border-color:var(--accent)}
+.hint{font-size:.8rem;color:var(--muted);margin-top:5px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-weight:600;font-size:.9rem;border:1.5px solid var(--ink);background:#fff;color:var(--ink);padding:8px 14px;border-radius:10px;cursor:pointer;transition:transform .08s,background .15s}
+button:hover{background:#f0ece2}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--ink);color:#fff}
+button.primary:hover{background:#33403c}
+button:disabled{opacity:.4;cursor:not-allowed}
+.chip{font-size:.8rem;padding:5px 10px;border-color:var(--line);border-radius:999px}
+.check{display:flex;align-items:center;gap:8px;font-size:.88rem;margin-top:12px;font-weight:500}
+.err{color:var(--match);font-size:.84rem;margin-top:8px;min-height:1em}
+.stack{display:flex;flex-direction:column;gap:18px}
+#diagramBox{overflow-x:auto}
+svg{display:block;max-width:100%;height:auto}
+.st circle{fill:#fff;stroke:var(--ink);stroke-width:2;transition:fill .25s,stroke .25s}
+.st text{font-family:var(--mono);font-size:13px;text-anchor:middle;dominant-baseline:central;fill:var(--ink);font-weight:600}
+.st.on circle.main{fill:var(--hot);stroke:#a26f00}
+.st.acc.on circle{fill:var(--match);stroke:#8a2a19}
+.st.acc.on text{fill:#fff}
+.edge path{fill:none;stroke:#9aa39f;stroke-width:1.7;transition:stroke .25s,stroke-width .25s}
+.edge text{font-family:var(--mono);font-size:13px;fill:var(--muted);text-anchor:middle;font-weight:600}
+.edge.fire path{stroke:var(--accent);stroke-width:3}
+.edge.fire text{fill:var(--accent)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:14px}
+.speed{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
+#tape{font-family:var(--mono);font-size:1.05rem;display:flex;flex-wrap:wrap;gap:3px;padding:6px 0}
+#tape span{min-width:26px;height:34px;display:inline-flex;align-items:center;justify-content:center;border-radius:7px;background:#f1eee6;border:1.5px solid transparent;transition:all .2s}
+#tape span.done{color:var(--muted)}
+#tape span.cur{background:var(--hot-soft);border-color:var(--hot);color:var(--ink);font-weight:700;transform:translateY(-2px)}
+#tape span.m{background:var(--match-soft);color:var(--match);font-weight:700}
+#tape span.sp{background:transparent;min-width:14px}
+.status{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+@media(max-width:600px){.status{grid-template-columns:1fr}}
+.stat{background:#f6f3ec;border-radius:12px;padding:10px 12px}
+.stat .k{font-size:.74rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
+.stat .v{font-family:var(--mono);font-size:1rem;font-weight:600;margin-top:2px;word-break:break-word}
+#explain{margin-top:12px;background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:10px;padding:10px 14px;font-size:.92rem}
+#found{display:flex;flex-wrap:wrap;gap:8px}
+.found{background:var(--match-soft);color:var(--match);border-radius:999px;padding:5px 12px;font-family:var(--mono);font-size:.85rem;font-weight:600}
+.empty{color:var(--muted);font-size:.9rem}
+table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:.85rem}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:center}
+th{background:#f1eee6;font-weight:600}
+tr.on td{background:var(--hot-soft)}
+.tablewrap{overflow-x:auto}
+#log{max-height:260px;overflow-y:auto;font-family:var(--mono);font-size:.83rem}
+#log div{padding:5px 8px;border-bottom:1px dashed var(--line)}
+#log div.last{background:var(--hot-soft);border-radius:6px}
+#log b{color:var(--match)}
+.formal{font-family:var(--mono);font-size:.85rem;line-height:1.8;word-break:break-word}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.82rem;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:1.5px solid var(--ink)}
+.how ol{margin:0;padding-left:20px}
+.how li{margin-bottom:6px;font-size:.92rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Simulasi <span>NFA</span> Pendeteksi Kata</h1>
+      <p class="sub">Masukkan kata kunci dan sebuah teks. NFA akan membaca teks huruf demi huruf dan menandai setiap kali kata kunci ditemukan.</p>
+    </div>
+    <div class="tag">Teori Bahasa &amp; Automata</div>
+  </header>
+
+  <div class="grid">
+    <!-- KIRI: input -->
+    <div class="stack">
+      <div class="card">
+        <h2>1 · Input</h2>
+        <label for="kw">Kata kunci (pisahkan dengan koma)</label>
+        <input type="text" id="kw" value="web, ebay">
+        <div class="hint">Maks. 6 kata, tiap kata maks. 12 huruf.</div>
+
+        <label for="txt">Teks yang diperiksa</label>
+        <textarea id="txt" rows="3">aku belanja di ebay lewat website</textarea>
+
+        <label class="check"><input type="checkbox" id="ci" checked> Abaikan huruf besar/kecil</label>
+        <div class="err" id="err"></div>
+        <button class="primary" id="build" style="width:100%">Bangun NFA &amp; Mulai</button>
+
+        <label style="margin-top:16px">Contoh cepat</label>
+        <div class="row">
+          <button class="chip" data-k="web, ebay" data-t="aku belanja di ebay lewat website">web, ebay</button>
+          <button class="chip" data-k="nfa, dfa" data-t="hari ini belajar nfa lalu dfa di kelas automata">nfa, dfa</button>
+          <button class="chip" data-k="kopi, kopiah" data-t="ayah pakai kopiah sambil minum kopi">kopi, kopiah</button>
+          <button class="chip" data-k="ana, nana" data-t="banana nanas">ana, nana</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Definisi formal</h2>
+        <div class="formal" id="formal"></div>
+      </div>
+
+      <div class="card how">
+        <h2>Cara kerja</h2>
+        <ol>
+          <li><b>q0</b> punya loop untuk <i>semua</i> simbol (Σ), jadi NFA selalu “siap” mulai mencocokkan kata baru di posisi mana pun.</li>
+          <li>Tiap kata kunci punya jalur state sendiri. Huruf pertama kata membuat NFA <i>bercabang</i>: tetap di q0 sekaligus masuk ke jalur kata itu.</li>
+          <li>Karena nondeterministik, NFA bisa berada di <b>beberapa state sekaligus</b> (ditandai kuning).</li>
+          <li>Jika huruf berikutnya tidak cocok, cabang itu “mati”. Jika sampai di state akhir (lingkaran ganda), kata ditemukan.</li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- KANAN: simulasi -->
+    <div class="stack">
+      <div class="card">
+        <h2>2 · Diagram state</h2>
+        <div id="diagramBox"></div>
+        <div class="legend">
+          <span><i style="background:#fff"></i>State</span>
+          <span><i style="background:var(--hot);border-color:#a26f00"></i>State aktif</span>
+          <span><i style="background:var(--match);border-color:#8a2a19"></i>State akhir tercapai (kata ditemukan)</span>
+          <span><i style="background:var(--accent);border-color:var(--accent);border-radius:2px;height:4px;width:16px;vertical-align:3px"></i>Transisi yang baru dilewati</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>3 · Jalankan</h2>
+        <div id="tape"></div>
+        <div class="controls">
+          <div class="row">
+            <button id="reset" title="Kembali ke awal">⏮ Awal</button>
+            <button id="back" title="Panah kiri">◀ Mundur</button>
+            <button id="play" class="primary">▶ Putar</button>
+            <button id="fwd" title="Panah kanan">Maju ▶</button>
+            <button id="end" title="Langsung ke akhir">Akhir ⏭</button>
+          </div>
+          <div class="speed">Lambat <input type="range" id="speed" min="150" max="1500" value="700" style="direction:rtl"> Cepat</div>
+        </div>
+        <div class="status">
+          <div class="stat"><div class="k">Langkah</div><div class="v" id="sStep">0</div></div>
+          <div class="stat"><div class="k">Simbol dibaca</div><div class="v" id="sChar">–</div></div>
+          <div class="stat"><div class="k">State aktif</div><div class="v" id="sSet">{q0}</div></div>
+        </div>
+        <div id="explain"></div>
+      </div>
+
+      <div class="card">
+        <h2>Kata ditemukan</h2>
+        <div id="found"></div>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <h2>Tabel transisi δ</h2>
+          <div class="tablewrap" id="table"></div>
+        </div>
+        <div class="card">
+          <h2>Riwayat langkah</h2>
+          <div id="log"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let kws = [], states = [], firstId = [], raw = '', text = '';
+let hist = [], fired = [], idx = 0, timer = null;
+
+const name = id => 'q' + id;
+const setStr = s => '{' + [...s].sort((a,b)=>a-b).map(name).join(', ') + '}';
+const show = c => c === ' ' ? '␣' : c;
+
+function parseKw(){
+  const ci = $('ci').checked;
+  let list = $('kw').value.split(',').map(w => w.replace(/\s+/g,'')).filter(Boolean);
+  if (ci) list = list.map(w => w.toLowerCase());
+  list = [...new Set(list)];
+  if (!list.length) throw 'Isi minimal satu kata kunci.';
+  if (list.length > 6) throw 'Maksimal 6 kata kunci.';
+  if (list.some(w => w.length > 12)) throw 'Panjang tiap kata maksimal 12 huruf.';
+  return list;
+}
+
+function buildNFA(){
+  states = [{id:0, kw:-1, pos:0, acc:false}];
+  firstId = [];
+  kws.forEach((w,k) => {
+    for (let p = 1; p <= w.length; p++){
+      if (p === 1) firstId[k] = states.length;
+      states.push({id:states.length, kw:k, pos:p, acc:p === w.length});
+    }
+  });
+}
+
+// δ untuk satu himpunan state
+function delta(set, c){
+  const next = new Set([0]); const edges = ['0-0'];
+  for (const s of set){
+    const st = states[s];
+    if (s === 0){
+      kws.forEach((w,k) => { if (w[0] === c){ next.add(firstId[k]); edges.push('0-' + firstId[k]); } });
+    } else if (!st.acc){
+      if (kws[st.kw][st.pos] === c){ next.add(s+1); edges.push(s + '-' + (s+1)); }
+    }
+  }
+  return {next, edges};
+}
+
+function run(){
+  hist = [new Set([0])]; fired = [[]];
+  for (const c of text){
+    const r = delta(hist[hist.length-1], c);
+    hist.push(r.next); fired.push(r.edges);
+  }
+}
+
+function matchesUpTo(n){
+  const out = [];
+  for (let t = 1; t <= n; t++){
+    for (const s of hist[t]) if (states[s].acc){
+      const w = kws[states[s].kw];
+      out.push({w, end:t-1, start:t-w.length});
+    }
+  }
+  return out;
+}
+
+/* ---------- Diagram ---------- */
+function drawDiagram(){
+  const R = 22, gapX = 78, rowH = 78;
+  const maxLen = Math.max(...kws.map(w => w.length));
+  const W = 150 + (maxLen) * gapX + 40;
+  const H = Math.max(230, kws.length * rowH + 80);
+  const x0 = 70, y0 = H/2 + 12;
+  const pos = {0:[x0,y0]};
+  kws.forEach((w,k) => {
+    const y = 60 + (H-60) / kws.length * (k + .5);
+    for (let p = 1; p <= w.length; p++) pos[firstId[k] + p - 1] = [x0 + 70 + p*gapX, y];
+  });
+
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9aa39f"/></marker>
+    <marker id="arOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f7b6c"/></marker>
+  </defs>`;
+  // panah start
+  s += `<g class="edge"><path d="M${x0-58},${y0} L${x0-R-2},${y0}" marker-end="url(#ar)"/><text x="${x0-46}" y="${y0-8}" style="font-size:11px">mulai</text></g>`;
+  // self loop q0
+  s += `<g class="edge" id="e-0-0"><path d="M${x0-12},${y0-R+3} C${x0-34},${y0-78} ${x0+34},${y0-78} ${x0+12},${y0-R+3}" marker-end="url(#ar)"/><text x="${x0}" y="${y0-66}">Σ</text></g>`;
+  kws.forEach((w,k) => {
+    const f = firstId[k];
+    const [x1,y1] = pos[f];
+    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx,dy);
+    const sx = x0 + dx/L*R, sy = y0 + dy/L*R;
+    const ex = x1 - R - 2, ey = y1;
+    const cx = (sx+ex)/2, cy = ey;
+    s += `<g class="edge" id="e-0-${f}"><path d="M${sx},${sy} Q${cx},${cy} ${ex},${ey}" marker-end="url(#ar)"/><text x="${(sx+2*cx+ex)/4}" y="${(sy+2*cy+ey)/4 - 8}">${show(w[0])}</text></g>`;
+    for (let p = 1; p < w.length; p++){
+      const a = f+p-1, b = f+p, [ax,ay] = pos[a], [bx] = pos[b];
+      s += `<g class="edge" id="e-${a}-${b}"><path d="M${ax+R},${ay} L${bx-R-2},${ay}" marker-end="url(#ar)"/><text x="${(ax+bx)/2}" y="${ay-9}">${show(w[p])}</text></g>`;
+    }
+  });
+  for (const st of states){
+    const [x,y] = pos[st.id];
+    s += `<g class="st${st.acc?' acc':''}" id="s-${st.id}"><circle class="main" cx="${x}" cy="${y}" r="${R}"/>${st.acc?`<circle cx="${x}" cy="${y}" r="${R-5}" style="fill:none"/>`:''}<text x="${x}" y="${y}">${name(st.id)}</text></g>`;
+  }
+  s += '</svg>';
+  $('diagramBox').innerHTML = s;
+}
+
+/* ---------- Tabel & formal ---------- */
+function drawTable(){
+  const alpha = [...new Set(kws.join(''))].sort();
+  let h = '<table><tr><th>State</th>' + alpha.map(a => `<th>${show(a)}</th>`).join('') + '<th>lainnya</th></tr>';
+  for (const st of states){
+    const cells = alpha.map(a => { const r = delta(new Set([st.id]), a).next; if (st.id !== 0) r.delete(0); return st.id === 0 ? setStr(r) : (r.size ? setStr(r) : '∅'); });
+    const other = st.id === 0 ? '{q0}' : '∅';
+    const lbl = (st.id === 0 ? '→ ' : '') + (st.acc ? '*' : '') + name(st.id);
+    h += `<tr id="t-${st.id}"><td><b>${lbl}</b></td>${cells.map(c => `<td>${c}</td>`).join('')}<td>${other}</td></tr>`;
+  }
+  $('table').innerHTML = h + '</table><div class="hint">→ = state awal, * = state akhir. Catatan: di simulasi, q0 selalu tetap aktif karena loop Σ.</div>';
+
+  const F = states.filter(s => s.acc).map(s => name(s.id));
+  $('formal').innerHTML =
+    `Q = {${states.map(s => name(s.id)).join(', ')}}<br>` +
+    `Σ = semua karakter teks<br>q0 = state awal<br>F = {${F.join(', ')}}<br>` +
+    kws.map((w,k) => `${name(states.find(s => s.kw===k && s.acc).id)} → menerima “${w}”`).join('<br>');
+}
+
+/* ---------- Render langkah ---------- */
+function render(){
+  const cur = hist[idx];
+  document.querySelectorAll('.st').forEach(g => g.classList.toggle('on', cur.has(+g.id.slice(2))));
+  document.querySelectorAll('.edge').forEach(g => g.classList.remove('fire'));
+  document.querySelectorAll('.edge path').forEach(p => { if (p.getAttribute('marker-end')) p.setAttribute('marker-end','url(#ar)'); });
+  if (idx > 0) fired[idx].forEach(e => { const g = $('e-' + e); if (g){ g.classList.add('fire'); g.querySelector('path').setAttribute('marker-end','url(#arOn)'); } });
+  document.querySelectorAll('#table tr[id]').forEach(r => r.classList.toggle('on', cur.has(+r.id.slice(2))));
+
+  const ms = matchesUpTo(idx);
+  const mset = new Set(); ms.forEach(m => { for (let i = m.start; i <= m.end; i++) mset.add(i); });
+  $('tape').innerHTML = [...raw].map((c,i) => {
+    let cl = [];
+    if (c === ' ') cl.push('sp');
+    if (i < idx - 1) cl.push('done');
+    if (i === idx - 1) cl.push('cur');
+    if (mset.has(i)) cl.push('m');
+    return `<span class="${cl.join(' ')}">${c === ' ' ? '·' : c.replace(/</g,'&lt;')}</span>`;
+  }).join('');
+
+  $('sStep').textContent = `${idx} / ${text.length}`;
+  $('sChar').textContent = idx ? `'${show(text[idx-1])}'` : '–';
+  $('sSet').textContent = setStr(cur);
+
+  // penjelasan
+  let ex;
+  if (idx === 0) ex = 'NFA berada di <b>q0</b>. Tekan <b>Maju</b> atau <b>Putar</b> untuk membaca huruf pertama.';
+  else {
+    const c = text[idx-1], prev = hist[idx-1];
+    const born = [], cont = [], died = [], acc = [];
+    kws.forEach((w,k) => { if (w[0] === c) born.push(w); });
+    for (const s of prev){ if (s === 0) continue; const st = states[s]; if (st.acc) continue;
+      if (kws[st.kw][st.pos] === c) (st.pos + 1 === kws[st.kw].length ? acc : cont).push(kws[st.kw]); else died.push(kws[st.kw]); }
+    born.forEach(w => { if (w.length === 1) acc.push(w); });
+    const parts = [`Membaca <b>'${show(c)}'</b>: q0 tetap aktif (loop Σ).`];
+    if (born.length) parts.push(`Cabang baru dimulai untuk ${born.map(w=>`“${w}”`).join(', ')}.`);
+    if (cont.length) parts.push(`Cabang ${cont.map(w=>`“${w}”`).join(', ')} berlanjut.`);
+    if (died.length) parts.push(`Cabang ${died.map(w=>`“${w}”`).join(', ')} mati karena huruf tidak cocok.`);
+    if (acc.length) parts.push(`🎯 State akhir tercapai, kata <b>${acc.map(w=>`“${w}”`).join(', ')}</b> ditemukan!`);
+    if (idx === text.length) parts.push(`Selesai. Total ${ms.length} kecocokan.`);
+    ex = parts.join(' ');
+  }
+  $('explain').innerHTML = ex;
+
+  $('found').innerHTML = ms.length
+    ? ms.map(m => `<span class="found">“${m.w}” · posisi ${m.start+1}–${m.end+1}</span>`).join('')
+    : '<span class="empty">Belum ada kata yang ditemukan.</span>';
+
+  $('log').innerHTML = idx === 0 ? '<span class="empty">Belum ada langkah.</span>' :
+    hist.slice(1, idx+1).map((s,i) => {
+      const acc = [...s].filter(x => states[x].acc).map(x => kws[states[x].kw]);
+      return `<div class="${i === idx-1 ? 'last' : ''}">${i+1}. δ(${setStr(hist[i])}, '${show(text[i])}') = ${setStr(s)}${acc.length ? ` <b>✓ ${acc.join(', ')}</b>` : ''}</div>`;
+    }).join('');
+  const l = $('log'); l.scrollTop = l.scrollHeight;
+
+  $('back').disabled = $('reset').disabled = idx === 0;
+  $('fwd').disabled = $('end').disabled = idx >= text.length;
+  if (idx >= text.length) stop();
+}
+
+function go(n){ idx = Math.max(0, Math.min(text.length, n)); render(); }
+function stop(){ clearInterval(timer); timer = null; $('play').textContent = '▶ Putar'; }
+function play(){
+  if (timer){ stop(); return; }
+  if (idx >= text.length) idx = 0;
+  $('play').textContent = '⏸ Jeda';
+  timer = setInterval(() => go(idx + 1), +$('speed').value);
+  go(idx + 1);
+}
+
+function start(){
+  stop(); $('err').textContent = '';
+  try { kws = parseKw(); } catch(e){ $('err').textContent = e; return; }
+  raw = $('txt').value.replace(/\s+/g,' ').slice(0, 200);
+  if (!raw.trim()){ $('err').textContent = 'Teks tidak boleh kosong.'; return; }
+  text = $('ci').checked ? raw.toLowerCase() : raw;
+  buildNFA(); run(); drawDiagram(); drawTable(); go(0);
+}
+
+$('build').onclick = start;
+$('play').onclick = play;
+$('fwd').onclick = () => { stop(); go(idx + 1); };
+$('back').onclick = () => { stop(); go(idx - 1); };
+$('reset').onclick = () => { stop(); go(0); };
+$('end').onclick = () => { stop(); go(text.length); };
+$('speed').oninput = () => { if (timer){ stop(); play(); } };
+document.querySelectorAll('.chip').forEach(b => b.onclick = () => { $('kw').value = b.dataset.k; $('txt').value = b.dataset.t; start(); });
+document.addEventListener('keydown', e => {
+  if (['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+  if (e.key === 'ArrowRight'){ stop(); go(idx + 1); }
+  if (e.key === 'ArrowLeft'){ stop(); go(idx - 1); }
+  if (e.key === ' '){ e.preventDefault(); play(); }
+});
+start();
+</script>
+</body>
+</html>
